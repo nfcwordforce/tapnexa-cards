@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+export const dynamic = 'force-dynamic';
 import { createServerClientRW } from '@/lib/supabase/server';
 import { enforcePermission, logAudit } from '@/lib/permissions/enforce';
 import { applyRankPermissions } from '@/lib/permissions/presets';
