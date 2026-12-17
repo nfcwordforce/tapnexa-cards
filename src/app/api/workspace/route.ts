@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic';
 import { createServerClientRW } from '@/lib/supabase/server';
 import { logAudit } from '@/lib/permissions/enforce';
 
+const FALLBACK_WORKSPACE_ID = process.env.NEXT_PUBLIC_FALLBACK_WORKSPACE_ID || '';
+
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createServerClientRW();
@@ -16,6 +18,44 @@ export async function GET(request: NextRequest) {
     }
 
     const { data, error } = await query.single();
+
+    // If not found and we have a fallback, try with fallback
+    if ((error || !data) && FALLBACK_WORKSPACE_ID) {
+      const { data: fallbackData, error: fallbackError } = await supabase
+        .from('workspaces')
+        .select('*')
+        .eq('id', FALLBACK_WORKSPACE_ID)
+        .single();
+
+      if (!fallbackError && fallbackData) {
+        // Use fallback workspace
+        const { count: employeeCount } = await supabase
+          .from('employees')
+          .select('*', { count: 'exact', head: true })
+          .eq('workspace_id', fallbackData.id);
+
+        const { count: pendingApprovals } = await supabase
+          .from('approvals')
+          .select('*', { count: 'exact', head: true })
+          .eq('workspace_id', fallbackData.id)
+          .eq('status', 'pending');
+
+        const { count: activeTasks } = await supabase
+          .from('tasks')
+          .select('*', { count: 'exact', head: true })
+          .eq('workspace_id', fallbackData.id)
+          .in('status', ['created', 'permission_checked', 'routed', 'assigned', 'accepted', 'in_progress', 'review']);
+
+        return NextResponse.json({
+          workspace: {
+            ...fallbackData,
+            employee_count: employeeCount || 0,
+            pending_approvals: pendingApprovals || 0,
+            active_tasks: activeTasks || 0,
+          },
+        });
+      }
+    }
 
     if (error || !data) {
       return NextResponse.json({ error: 'Workspace not found' }, { status: 404 });
