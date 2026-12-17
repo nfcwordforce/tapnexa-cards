@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Transform permissions to grid format
-    const employees = (data || []).map(emp => {
+    const employees = (data || []).map((emp: any) => {
       const grid: Record<string, Record<string, boolean>> = {};
       const categories = [
         'customers', 'calls', 'sales_leads', 'orders', 'inventory',
