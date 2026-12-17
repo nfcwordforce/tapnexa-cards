@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { getWorkspace } from '@/lib/api';
 
 interface WorkspaceContextType {
   workspaceId: string | null;
@@ -13,12 +14,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
 
   useEffect(() => {
-    // In production, get from auth session or URL
-    // For now, use the seeded workspace ID
+    // First check localStorage
     const stored = localStorage.getItem('tapnexa_workspace_id');
     if (stored) {
       setWorkspaceId(stored);
+      return;
     }
+
+    // If not in localStorage, fetch from API
+    const fetchWorkspace = async () => {
+      try {
+        const res = await fetch('/api/workspace');
+        if (res.ok) {
+          const { workspace } = await res.json();
+          if (workspace?.id) {
+            localStorage.setItem('tapnexa_workspace_id', workspace.id);
+            setWorkspaceId(workspace.id);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch workspace:', err);
+      }
+    };
+    fetchWorkspace();
   }, []);
 
   const setWorkspaceIdWithStorage = (id: string) => {
